@@ -1,4 +1,4 @@
-pyparsing==2.4.7
+pyparsing>=3.1
 Flask
 gunicorn
 smartsheet-python-sdk
@@ -26,3 +26,21 @@ matplotlib
 openai==1.58.1
 flask-sock
 sqlparse
+
+# Security floors (2026-12 image hardening, Trivy G-30): versions with the fixes for CVEs found in
+# the image's transitive dependencies. pyparsing was pinned to 2.4.7, which held httplib2 back.
+PyJWT>=2.14.0
+certifi>=2026.10.18
+cryptography>=50.0.0
+Twisted>=26.10.0
+httplib2>=0.32.0
+oauthlib>=4.0.1
+pillow>=13.0.0
+pyasn1>=0.6.5
+filelock>=4.2.1
+msgpack>=1.2.3
+sqlparse>=0.6.0
+# urllib3 2.x fixes further CVEs but breaks selenium 3.141.0 (pinned above, with selenium-wire and
+# selenium-requests built on it): "Timeout value connect was <object object ...>". Kept on 1.26 until
+# selenium 3 is retired.
+urllib3<2
