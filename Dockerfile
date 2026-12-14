@@ -70,7 +70,7 @@ RUN curl -fsS https://eddelbuettel.github.io/r2u/assets/dirk_eddelbuettel_key.as
     printf 'Package: *\nPin: release o=CRAN-Apt Project\nPin-Priority: 700\n\nPackage: *\nPin: release l=CRAN-Apt Project\nPin-Priority: 700\n' \
         > /etc/apt/preferences.d/99cranapt && \
     apt-get update && \
-    apt-get install -y build-essential r-base-dev gfortran libblas-dev liblapack-dev && \
+    apt-get install -y build-essential r-base-dev gfortran libblas-dev liblapack-dev zlib1g-dev && \
     for pkg in $(awk 'NF { print "r-cran-" tolower($1) }' /packages.txt); do \
         apt-get install -y --no-install-recommends "$pkg" || echo "Failed to install $pkg"; \
     done && \

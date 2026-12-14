@@ -47,3 +47,11 @@ brms
 haven
 cmdstanr
 geepack
+foreach
+iterators
+glmnet
+jomo
+pan
+mitml
+ordinal
+ucminf
