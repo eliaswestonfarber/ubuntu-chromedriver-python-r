@@ -1,6 +1,15 @@
-# Ubuntu 24.04 LTS + Google Chrome with the matching chromedriver + Python 3.11 venv (/env) + R with the
-# packages in packages.txt (r2u binaries). Public image: it must never contain secrets and needs none
-# to build.
+# ubuntu-chromedriver-python-r: Ubuntu 24.04 LTS + Google Chrome with the matching chromedriver +
+# Python 3.11 venv (/env) + R with the packages in packages.txt (r2u binaries). Public image: it must
+# never contain secrets and needs none to build.
+#
+# Runs as the non-root user `app` (uid 10001, groups app and staff), which owns the venv /env and can
+# add packages to R's site library (/usr/local/lib/R/site-library, root:staff). Images built FROM this
+# one switch to USER root for apt and back to USER app at the end.
+#
+# Chrome: the sandbox can't start as a non-root user in a container, so PAGEDOWN_CHROME and
+# CHROMOTE_CHROME point at /usr/local/bin/chrome-no-sandbox (google-chrome --no-sandbox), and
+# pagedown::chrome_print() / chromote work with their defaults. Selenium callers pass --no-sandbox
+# in their ChromeOptions as usual.
 #
 # Security hardening (2026-12): noble instead of jammy, a full apt upgrade, --no-install-recommends,
 # apt lists removed, no python3-launchpadlib/software-properties-common (repositories are written by
@@ -17,7 +26,8 @@ COPY packages.txt install2.R requirements.txt /
 # Base tools, the security upgrade, Google Chrome and its matching chromedriver.
 RUN apt-get update && \
     apt-get upgrade -y && \
-    apt-get install -y --no-install-recommends ca-certificates curl wget unzip gnupg lsb-release && \
+    apt-get install -y --no-install-recommends ca-certificates curl wget unzip gnupg lsb-release git openssh-client && \
+    useradd --create-home --uid 10001 --user-group --groups staff --shell /bin/bash app && \
     wget -q https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb && \
     apt-get install -y --no-install-recommends ./google-chrome-stable_current_amd64.deb && \
     rm google-chrome-stable_current_amd64.deb && \
@@ -29,6 +39,8 @@ RUN apt-get update && \
     install -m 0755 chromedriver-linux64/chromedriver /usr/bin/chromedriver && \
     rm -rf chromedriver-linux64 chromedriver-linux64.zip && \
     echo "Chrome ${CHROME_VERSION}, chromedriver $(chromedriver --version)" && \
+    printf '#!/bin/sh\nexec /usr/bin/google-chrome --no-sandbox "$@"\n' > /usr/local/bin/chrome-no-sandbox && \
+    chmod 0755 /usr/local/bin/chrome-no-sandbox && \
     rm -rf /var/lib/apt/lists/*
 
 # Python 3.11 (noble ships 3.12) from the deadsnakes PPA, key pinned by fingerprint, in the venv /env.
@@ -40,12 +52,17 @@ RUN install -d -m 0755 /etc/apt/keyrings && \
         > /etc/apt/sources.list.d/deadsnakes.list && \
     apt-get update && \
     apt-get install -y --no-install-recommends python3.11 python3.11-venv && \
-    python3.11 -m venv /env && \
+    rm -rf /var/lib/apt/lists/* && \
+    install -d -o app -g app -m 0755 /env
+
+# The venv is created and filled as `app`, so app owns it without a chown layer copying every file.
+USER app
+RUN python3.11 -m venv /env && \
     . /env/bin/activate && \
     python -m pip install --no-cache-dir --upgrade pip setuptools wheel && \
     python -m pip install --no-cache-dir -r /requirements.txt && \
-    python -m pip check && \
-    rm -rf /var/lib/apt/lists/*
+    python -m pip check
+USER root
 
 # R from CRAN's Ubuntu repository; Java for rJava (qdap/venneuler) and staplr (pdftk).
 RUN apt-get update && \
@@ -76,4 +93,11 @@ RUN curl -fsS https://eddelbuettel.github.io/r2u/assets/dirk_eddelbuettel_key.as
     done && \
     Rscript --vanilla /install2.R && \
     apt-get upgrade -y && \
+    chown root:staff /usr/local/lib/R/site-library && chmod 2775 /usr/local/lib/R/site-library && \
     rm -rf /var/lib/apt/lists/* /tmp/*
+
+ENV PAGEDOWN_CHROME=/usr/local/bin/chrome-no-sandbox \
+    CHROMOTE_CHROME=/usr/local/bin/chrome-no-sandbox \
+    HOME=/home/app
+USER app
+WORKDIR /home/app

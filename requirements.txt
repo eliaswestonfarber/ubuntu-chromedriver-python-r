@@ -19,13 +19,33 @@ google-api-python-client
 gspread
 basecampy3
 XlsxWriter
-firebase-admin
+# >= 7: with the Graph/kiota packages pip otherwise resolves httpx 0.29 and falls back to 6.x
+firebase-admin>=7
 google-cloud-core
 google-cloud-compute
 matplotlib
-openai==1.58.1
+openai==1.109.1
 flask-sock
 sqlparse
+
+# Azure / Microsoft Graph / Azure SQL clients and the rest of what metrc-reports-compute needs, so
+# images built on this one add only their private code. The msgraph-sdk and kiota pins match
+# metrc-reports-compute's requirements.txt (kiota-http >= 1.13 breaks driveItem downloads).
+azure-identity
+azure-keyvault-secrets
+azure-storage-blob
+msgraph-sdk==1.63.0
+microsoft-kiota-abstractions==1.12.3
+microsoft-kiota-http==1.12.3
+microsoft-kiota-authentication-azure==1.12.3
+microsoft-kiota-serialization-json==1.12.3
+microsoft-kiota-serialization-text==1.12.3
+microsoft-kiota-serialization-form==1.12.3
+microsoft-kiota-serialization-multipart==1.12.3
+mssql-python
+requests
+pytz
+gevent
 
 # Security floors (2026-12 image hardening, Trivy G-30): versions with the fixes for CVEs found in
 # the image's transitive dependencies. pyparsing was pinned to 2.4.7, which held httplib2 back.
